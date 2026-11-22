@@ -28,8 +28,3 @@ def normalize(name: str) -> str:
 def module_to_candidate_dist(module: str) -> str:
     """Best-effort distribution name for a top-level import name."""
     return normalize(module.replace("_", "-"))
-
-
-def top_level(module: str) -> str:
-    """First path component of a dotted module name."""
-    return module.split(".", 1)[0]

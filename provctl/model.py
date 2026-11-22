@@ -43,7 +43,6 @@ class Reason(str, Enum):
     SUSPICIOUS_METADATA = "suspicious_metadata"
     ACKNOWLEDGED = "acknowledged"
     PRESENT = "present"
-    INDEX_UNAVAILABLE = "index_unavailable"
 
 
 # Findings in this band are the only ones whose verdict provenance can change.

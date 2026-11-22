@@ -47,7 +47,6 @@ class Policy:
     provenance_enabled: bool = True
     provenance_mode: str = "deescalate"
     mapping_overrides: dict[str, tuple[str, ...]] = field(default_factory=dict)
-    source_path: Path | None = None
     warnings: list[str] = field(default_factory=list)
 
     @classmethod
@@ -93,5 +92,4 @@ class Policy:
             provenance_enabled=bool(provenance.get("enabled", True)),
             provenance_mode=str(provenance.get("mode", "deescalate")),
             mapping_overrides=overrides,
-            source_path=path,
         )

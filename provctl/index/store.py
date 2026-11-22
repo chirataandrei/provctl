@@ -52,7 +52,6 @@ class NameIndex:
         self._mm: mmap.mmap | None = None
         self._empty = False
 
-
     def _ensure_open(self) -> mmap.mmap | None:
         """Open the mmap, or return None for a legitimately empty index."""
         if self._mm is not None or self._empty:
@@ -81,7 +80,6 @@ class NameIndex:
 
     def __exit__(self, *exc) -> None:
         self.close()
-
 
     def contains(self, name: str) -> bool:
         """True if `name` (normalized) is a real project on the index."""

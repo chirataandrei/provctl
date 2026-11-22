@@ -6,7 +6,6 @@ import ast
 import sys
 import warnings
 from dataclasses import dataclass
-from pathlib import Path
 
 # Populated by CPython since 3.10; covers the stdlib for the *running*
 # interpreter. See note in `is_stdlib` about why that is a caveat, not a bug.
@@ -116,14 +115,6 @@ def extract_third_party(source: str, filename: str = "<unknown>") -> list[Import
         for site in extract_imports(source, filename)
         if not is_stdlib(site.module) and not is_private_module(site.module)
     ]
-
-
-def extract_from_file(path: Path) -> list[ImportSite]:
-    try:
-        source = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return []
-    return extract_third_party(source, str(path))
 
 
 def is_python_file(path: str) -> bool:

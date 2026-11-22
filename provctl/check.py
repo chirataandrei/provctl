@@ -73,7 +73,6 @@ class Checker:
             self._metadata_cache.close()
             self._metadata_cache = None
 
-
     def run(self, options: CheckOptions) -> CheckResult:
         result = CheckResult()
 
@@ -94,7 +93,7 @@ class Checker:
                 )
 
         try:
-            self._probe_index(index, result)
+            self._probe_index(index)
         except IndexMissingError as exc:
             result.warnings.append(str(exc))
             return result
@@ -107,7 +106,7 @@ class Checker:
 
         findings: list[Finding] = []
         findings.extend(
-            self._check_manifest_entries(manifest_scan, index, first_party, private_index, changes)
+            self._check_manifest_entries(manifest_scan, index, first_party, private_index)
         )
         if options.include_imports:
             findings.extend(
@@ -123,7 +122,6 @@ class Checker:
         result.bands = self._count_bands(findings)
         index.close()
         return result
-
 
     def _collect_changes(self, options: CheckOptions, result: CheckResult):
         # Don't let git dump usage text into a commit hook.
@@ -143,7 +141,7 @@ class Checker:
             return None
 
     @staticmethod
-    def _probe_index(index: NameIndex, result: CheckResult) -> None:
+    def _probe_index(index: NameIndex) -> None:
         # Open the mmap once so a missing index is one warning, not N.
         index.contains_normalized("pip")
 
@@ -208,7 +206,7 @@ class Checker:
         return any(not manifests._is_public_pypi(url) for url in env_urls)
 
     def _check_manifest_entries(
-        self, scan, index: NameIndex, first_party, private_index: bool, changes
+        self, scan, index: NameIndex, first_party, private_index: bool
     ) -> list[Finding]:
         findings = []
         seen: set[str] = set()

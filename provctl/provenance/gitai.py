@@ -80,32 +80,6 @@ class GitAiAdapter:
             note="" if has_dirty_blame else "blame --contents - is broken upstream",
         )
 
-    def working_tree_summary(self) -> dict | None:
-        """Repo-wide uncommitted attribution counts, or None if unavailable."""
-        code, out, _ = self._run(["status", "--json"])
-        if code != 0 or not out.strip():
-            return None
-        try:
-            document = json.loads(out)
-        except json.JSONDecodeError:
-            return None
-
-        stats = document.get("stats", {}) or {}
-        checkpoints = document.get("checkpoints", []) or []
-        tools = []
-        for checkpoint in checkpoints:
-            tool_model = checkpoint.get("tool_model")
-            if isinstance(tool_model, str) and tool_model:
-                tools.append(tool_model)
-
-        return {
-            "ai_additions": stats.get("ai_additions", 0),
-            "human_additions": stats.get("human_additions", 0),
-            "unknown_additions": stats.get("unknown_additions", 0),
-            "ai_accepted": stats.get("ai_accepted", 0),
-            "tools": sorted(set(tools)),
-        }
-
     def committed_provenance(self, rev: str = "HEAD") -> ProvenanceMap:
         """Per-hunk attribution for a commit, via `git ai diff --json`."""
         provenance = ProvenanceMap(source="git-ai")

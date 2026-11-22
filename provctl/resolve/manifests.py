@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 import tomllib
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from provctl.naming import normalize
 
@@ -76,8 +75,6 @@ def is_manifest(path: str) -> bool:
     return bool(_REQUIREMENTS_PATTERN.search(path))
 
 
-
-
 def parse_requirements(text: str, source: str) -> ManifestScan:
     scan = ManifestScan()
     for lineno, raw_line in enumerate(text.splitlines(), start=1):
@@ -143,8 +140,6 @@ def _egg_name(line: str) -> str | None:
     if " @ " in line:
         return line.split(" @ ", 1)[0].strip()
     return None
-
-
 
 
 def parse_pyproject(text: str, source: str) -> ManifestScan:
@@ -259,8 +254,6 @@ def _collect_uv(uv, scan: ManifestScan) -> None:
             scan.index_urls.extend(v for v in value if isinstance(v, str))
 
 
-
-
 def parse_pipfile(text: str, source: str) -> ManifestScan:
     scan = ManifestScan()
     try:
@@ -290,8 +283,6 @@ def parse_pipfile(text: str, source: str) -> ManifestScan:
     return scan
 
 
-
-
 def parse_manifest(path: str, text: str) -> ManifestScan:
     name = path.rsplit("/", 1)[-1]
     if name == "pyproject.toml":
@@ -301,28 +292,6 @@ def parse_manifest(path: str, text: str) -> ManifestScan:
     if name == "setup.cfg":
         return ManifestScan()  # install_requires lives in an ini blob; not worth it for v0
     return parse_requirements(text, path)
-
-
-def scan_paths(root: Path, paths: list[str]) -> ManifestScan:
-    """Parse every manifest in `paths`, merging into one scan."""
-    merged = ManifestScan()
-    for rel in paths:
-        if not is_manifest(rel):
-            continue
-        full = root / rel
-        try:
-            text = full.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        sub = parse_manifest(rel, text)
-        merged.entries.extend(sub.entries)
-        merged.index_urls.extend(sub.index_urls)
-        merged.parse_errors.extend(sub.parse_errors)
-        merged.url_requirements |= sub.url_requirements
-        merged.workspace_members |= sub.workspace_members
-        if sub.project_name and not merged.project_name:
-            merged.project_name = sub.project_name
-    return merged
 
 
 def environment_index_urls(env: dict[str, str]) -> list[str]:

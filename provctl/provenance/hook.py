@@ -66,7 +66,7 @@ def parse_hook_payload(payload: dict, *, repo_root: Path) -> list[AgentEvent]:
         inserted = tool_input.get("content", "")
     line_count = max(1, str(inserted).count("\n") + 1) if inserted else 1
 
-    start = _resolve_start_line(payload, tool_input, relative, repo_root, inserted)
+    start = _resolve_start_line(relative, repo_root, inserted)
 
     return [
         AgentEvent(
@@ -84,7 +84,7 @@ def parse_hook_payload(payload: dict, *, repo_root: Path) -> list[AgentEvent]:
     ]
 
 
-def _resolve_start_line(payload, tool_input, relative, repo_root, inserted) -> int:
+def _resolve_start_line(relative, repo_root, inserted) -> int:
     """Find where the insertion landed."""
     if not inserted:
         return 1
@@ -144,23 +144,6 @@ class HookProvenanceReader:
                 )
             )
         return provenance
-
-    def clear(self) -> None:
-        """Drop recorded events, e.g. after a successful commit."""
-        if self.path.exists():
-            self.path.unlink()
-
-
-CLAUDE_HOOK_SETTINGS = {
-    "hooks": {
-        "PostToolUse": [
-            {
-                "matcher": "Edit|Write|MultiEdit",
-                "hooks": [{"type": "command", "command": "provctl hook record"}],
-            }
-        ]
-    }
-}
 
 
 def hook_main(stdin_text: str, repo_root: Path, git_dir: Path) -> int:

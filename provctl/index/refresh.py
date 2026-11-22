@@ -14,7 +14,6 @@ from provctl.index.store import IndexMeta, IndexStore
 
 SIMPLE_INDEX_URL = "https://pypi.org/simple/"
 SIMPLE_ACCEPT = "application/vnd.pypi.simple.v1+json"
-USER_AGENT = "provctl/0.1 (+https://github.com/chirataandrei/provctl)"
 
 # The index is ~9.4 MB gzipped and fetches in under a second, so a generous
 # timeout costs nothing and avoids spurious failures on slow links.
@@ -94,11 +93,3 @@ def is_stale(meta: IndexMeta | None, max_age: timedelta = DEFAULT_MAX_AGE) -> bo
     if age is None:
         return True
     return age > max_age
-
-
-def ensure_index(cache: Path, *, auto: bool = True) -> IndexStore:
-    """Return a populated store, fetching once if the cache is empty."""
-    store = IndexStore(cache)
-    if not store.exists() and auto:
-        refresh(store)
-    return store

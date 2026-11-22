@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass
 from enum import Enum
 
@@ -165,7 +164,3 @@ class DistributionResolver:
         if not candidate:
             return Resolution(module, (), Confidence.UNKNOWN)
         return Resolution(module, (candidate,), Confidence.HEURISTIC)
-
-
-def is_stdlib_module(module: str) -> bool:
-    return module in sys.stdlib_module_names
