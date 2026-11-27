@@ -110,11 +110,10 @@ no global system modification, and has no dependency on git-ai's daemon.
 
 ## Re-running this spike
 
-`tests/test_gitai_adapter.py` encodes findings 1-3 against recorded fixtures, so
-a future git-ai release that fixes the `--contents` bug will show up as a
-skipped-guard rather than a silent behaviour change. To re-verify against a live
-binary:
+`provctl doctor` probes the installed git-ai binary rather than assuming the
+`--contents` bug is still there, so a release that fixes it shows up as
+`per-line uncommitted   yes`. To re-verify:
 
 ```bash
-python -m provctl.cli doctor --verbose
+python -m provctl.cli doctor
 ```

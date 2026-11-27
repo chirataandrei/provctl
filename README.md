@@ -91,6 +91,10 @@ allow = ["acme-billing"]
 Transitive deps, typos of names that exist, and malicious packages that *are*
 on PyPI. Use `pip-audit` / OSV for those.
 
+Dependencies declared in `setup.py` / `setup.cfg` are not read. Supported
+manifests: `requirements*.txt` / `.in`, `pyproject.toml` (PEP 621, PEP 735,
+Poetry, uv) and `Pipfile`.
+
 Agent provenance (git-ai / hook) is for "who added this", not a security
 control. Details in [docs/threat-model.md](https://github.com/chirataandrei/provctl/blob/main/docs/threat-model.md).
 
