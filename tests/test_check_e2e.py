@@ -14,7 +14,7 @@ def make_checker(repo, index_store, policy=None):
     # whatever happens to be installed in the test runner's venv.
     return Checker(
         repo,
-        policy or Policy.default(),
+        policy or Policy(),
         index_store,
         resolver=DistributionResolver(installed={}),
     )
@@ -67,14 +67,14 @@ class TestFirstPartySuppression:
 
     def test_allowlist_suppresses(self, repo, index_store, write_and_stage):
         write_and_stage("requirements.txt", "acme-secret-lib\n")
-        policy = Policy.default()
+        policy = Policy()
         policy.first_party_allow = frozenset({"acme-secret-lib"})
         result = run(repo, index_store, policy)
         assert verdict_for(result, "acme-secret-lib").verdict is Verdict.INFO
 
     def test_prefix_rule_suppresses(self, repo, index_store, write_and_stage):
         write_and_stage("requirements.txt", "acme-anything\n")
-        policy = Policy.default()
+        policy = Policy()
         policy.first_party_prefixes = ("acme-*",)
         result = run(repo, index_store, policy)
         assert verdict_for(result, "acme-anything").verdict is Verdict.INFO

@@ -123,18 +123,6 @@ class DecisionLog:
         with open(self.path, "a", encoding="utf-8") as handle:
             handle.write(decision.to_json() + "\n")
 
-    def stats(self) -> dict:
-        """Adoption health, per the plan's own metric."""
-        decisions = self.load()
-        by_reason: dict[str, int] = {}
-        for decision in decisions:
-            by_reason[decision.reason] = by_reason.get(decision.reason, 0) + 1
-        return {
-            "total_acknowledgements": len(decisions),
-            "distinct_findings": len({d.fingerprint for d in decisions}),
-            "by_reason": by_reason,
-        }
-
 
 def _git_identity(cwd: Path) -> str:
     for key in ("user.email", "user.name"):

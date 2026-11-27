@@ -50,18 +50,14 @@ class Policy:
     warnings: list[str] = field(default_factory=list)
 
     @classmethod
-    def default(cls) -> "Policy":
-        return cls()
-
-    @classmethod
     def load(cls, path: Path) -> "Policy":
         """Read policy from disk, falling back to defaults if absent."""
         if not path.exists():
-            return cls.default()
+            return cls()
         try:
             raw = tomllib.loads(path.read_text(encoding="utf-8"))
         except (OSError, tomllib.TOMLDecodeError) as exc:
-            policy = cls.default()
+            policy = cls()
             policy.warnings.append(f"could not read {path}: {exc}; using defaults")
             return policy
 

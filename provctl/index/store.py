@@ -75,12 +75,6 @@ class NameIndex:
             self._fh.close()
             self._fh = None
 
-    def __enter__(self) -> "NameIndex":
-        return self
-
-    def __exit__(self, *exc) -> None:
-        self.close()
-
     def contains(self, name: str) -> bool:
         """True if `name` (normalized) is a real project on the index."""
         return self.contains_normalized(normalize(name))
@@ -120,9 +114,6 @@ class NameIndex:
             else:
                 hi = start
         return False
-
-    def __contains__(self, name: str) -> bool:
-        return self.contains(name)
 
 
 class IndexStore:

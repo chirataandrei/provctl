@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
+from importlib.metadata import packages_distributions
 
-from provctl.naming import module_to_candidate_dist, normalize
+from provctl.naming import normalize
 
 # Curated import-name -> distribution-name exceptions. Deliberately small and
 # high-confidence: every entry here is a case where the normalization heuristic
 # produces a name that either does not exist or belongs to a *different*
-# project, which is the dangerous kind of wrong.
+# project, which is the dangerous kind of wrong. A module whose heuristic name
+# is already correct does not belong here.
 CURATED_MAP: dict[str, tuple[str, ...]] = {
     "yaml": ("pyyaml",),
     "cv2": ("opencv-python",),
@@ -29,37 +31,24 @@ CURATED_MAP: dict[str, tuple[str, ...]] = {
     "Cryptodome": ("pycryptodomex",),
     "jwt": ("pyjwt",),
     "attr": ("attrs",),
-    "attrs": ("attrs",),
     "google": ("protobuf",),
     "pkg_resources": ("setuptools",),
-    "setuptools": ("setuptools",),
-    "pytest": ("pytest",),
     "docx": ("python-docx",),
     "pptx": ("python-pptx",),
     "fitz": ("pymupdf",),
     "MySQLdb": ("mysqlclient",),
     "psycopg2": ("psycopg2-binary", "psycopg2"),
     "memcache": ("python-memcached",),
-    "redis": ("redis",),
-    "zoneinfo": ("backports-zoneinfo",),
     "win32api": ("pywin32",),
     "win32com": ("pywin32",),
     "pythoncom": ("pywin32",),
     "gi": ("pygobject",),
     "cairo": ("pycairo",),
-    "IPython": ("ipython",),
-    "notebook": ("notebook",),
-    "matplotlib": ("matplotlib",),
     "mpl_toolkits": ("matplotlib",),
     "ruamel": ("ruamel-yaml",),
-    "lxml": ("lxml",),
     "grpc": ("grpcio",),
     "grpc_tools": ("grpcio-tools",),
     "pkg_config": ("pkgconfig",),
-    "importlib_metadata": ("importlib-metadata",),
-    "typing_extensions": ("typing-extensions",),
-    "pydantic_settings": ("pydantic-settings",),
-    "jinja2": ("jinja2",),
     "markdown_it": ("markdown-it-py",),
     "slugify": ("python-slugify",),
     "socks": ("pysocks",),
@@ -68,20 +57,15 @@ CURATED_MAP: dict[str, tuple[str, ...]] = {
     "OpenGL": ("pyopengl",),
     "wx": ("wxpython",),
     "zmq": ("pyzmq",),
-    "tkcalendar": ("tkcalendar",),
     "faiss": ("faiss-cpu", "faiss-gpu"),
-    "torch": ("torch",),
-    "tensorflow": ("tensorflow",),
     "cpuinfo": ("py-cpuinfo",),
-    "ldap3": ("ldap3",),
     "ldap": ("python-ldap",),
     "snappy": ("python-snappy",),
-    "yamlordereddictloader": ("yamlordereddictloader",),
 }
 
 
 class Confidence(str, Enum):
-    """How the mapping was obtained. Drives whether a finding may block."""
+    """How the mapping was obtained. Reported with import findings."""
 
     INSTALLED = "installed"      # from the project's own environment
     CURATED = "curated"          # shipped exception map
@@ -96,25 +80,9 @@ class Resolution:
     candidates: tuple[str, ...]
     confidence: Confidence
 
-    @property
-    def is_definite(self) -> bool:
-        """True only when exactly one distribution is known to provide it."""
-        return (
-            len(self.candidates) == 1
-            and self.confidence in (Confidence.INSTALLED, Confidence.CURATED)
-        )
-
-    @property
-    def primary(self) -> str | None:
-        return self.candidates[0] if len(self.candidates) == 1 else None
-
 
 def installed_packages_distributions() -> dict[str, tuple[str, ...]]:
     """Snapshot of `module -> distributions` for the running environment."""
-    try:
-        from importlib.metadata import packages_distributions
-    except ImportError:  # pragma: no cover - Python < 3.10
-        return {}
     try:
         raw = packages_distributions()
     except Exception:
@@ -153,14 +121,14 @@ class DistributionResolver:
                 return Resolution(module, tuple(sorted(installed)), Confidence.AMBIGUOUS)
             return Resolution(module, installed, Confidence.INSTALLED)
 
-        curated = CURATED_MAP.get(module)
+        curated = CURATED_MAP.get(module)  # values are already normalized
         if curated:
-            normalized = tuple(normalize(c) for c in curated)
-            if len(normalized) > 1:
-                return Resolution(module, normalized, Confidence.AMBIGUOUS)
-            return Resolution(module, normalized, Confidence.CURATED)
+            if len(curated) > 1:
+                return Resolution(module, curated, Confidence.AMBIGUOUS)
+            return Resolution(module, curated, Confidence.CURATED)
 
-        candidate = module_to_candidate_dist(module)
+        # PEP 503 normalization already maps `_` to `-`.
+        candidate = normalize(module)
         if not candidate:
             return Resolution(module, (), Confidence.UNKNOWN)
         return Resolution(module, (candidate,), Confidence.HEURISTIC)

@@ -58,16 +58,13 @@ def discover(
     repo_root: Path,
     *,
     project_name: str | None = None,
-    src_roots: tuple[str, ...] = _SRC_ROOTS,
     prefixes: tuple[str, ...] = (),
     allowlist: frozenset[str] = frozenset(),
-    extra_modules: set[str] | None = None,
-    include_workspace: bool = True,
 ) -> FirstPartyIndex:
     """Scan the repo for importable top-level names that belong to it."""
-    modules: set[str] = set(extra_modules or set())
+    modules: set[str] = set()
 
-    for root_name in src_roots:
+    for root_name in _SRC_ROOTS:
         root = repo_root / root_name if root_name else repo_root
         if not root.is_dir():
             continue
@@ -87,13 +84,10 @@ def discover(
             elif child.suffix == ".py" and child.stem != "setup":
                 modules.add(child.stem)
 
-    distributions: set[str] = set()
+    distributions = discover_workspace_members(repo_root)
     if project_name:
         distributions.add(normalize(project_name))
         modules.add(project_name.replace("-", "_"))
-
-    if include_workspace:
-        distributions.update(discover_workspace_members(repo_root))
 
     return FirstPartyIndex(
         modules=modules,

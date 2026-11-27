@@ -7,8 +7,7 @@ import sys
 import warnings
 from dataclasses import dataclass
 
-# Populated by CPython since 3.10; covers the stdlib for the *running*
-# interpreter. See note in `is_stdlib` about why that is a caveat, not a bug.
+# Covers the stdlib for the *running* interpreter only; see below.
 _STDLIB = set(sys.stdlib_module_names)
 
 # Not in stdlib_module_names but never a PyPI dependency worth flagging.
@@ -34,8 +33,8 @@ _CROSS_VERSION_STDLIB = {
     "telnetlib", "nntplib", "spwd", "crypt", "nis", "ossaudiodev", "audioop",
     "aifc", "sunau", "chunk", "sndhdr", "imghdr", "mailcap", "msilib", "pipes",
     "uu", "xdrlib", "lib2to3", "binhex", "formatter",
-    # Added after 3.11; a older runner would not know them.
-    "tomllib", "annotationlib", "compression", "zoneinfo", "graphlib",
+    # Added after 3.13 (the newest version CI runs); older runners don't know them.
+    "annotationlib", "compression",
 }
 
 
@@ -46,7 +45,6 @@ class ImportSite:
     module: str
     lineno: int
     end_lineno: int
-    file: str
 
     @property
     def lines(self) -> range:
@@ -79,32 +77,15 @@ def extract_imports(source: str, filename: str = "<unknown>") -> list[ImportSite
     sites: list[ImportSite] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            for alias in node.names:
-                top = alias.name.split(".", 1)[0]
-                sites.append(
-                    ImportSite(
-                        module=top,
-                        lineno=node.lineno,
-                        end_lineno=getattr(node, "end_lineno", node.lineno) or node.lineno,
-                        file=filename,
-                    )
-                )
-        elif isinstance(node, ast.ImportFrom):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
             # `level > 0` is a relative import (`from . import x`), which is
             # first-party by construction and can never be a PyPI package.
-            if node.level and node.level > 0:
-                continue
-            if not node.module:
-                continue
-            top = node.module.split(".", 1)[0]
-            sites.append(
-                ImportSite(
-                    module=top,
-                    lineno=node.lineno,
-                    end_lineno=getattr(node, "end_lineno", node.lineno) or node.lineno,
-                    file=filename,
-                )
-            )
+            names = [node.module]
+        else:
+            continue
+        end = node.end_lineno or node.lineno
+        sites.extend(ImportSite(n.split(".", 1)[0], node.lineno, end) for n in names)
     return sites
 
 

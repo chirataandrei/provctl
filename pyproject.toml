@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "provctl"
-version = "0.1.4"
+dynamic = ["version"]  # single source: provctl/__init__.py
 description = "Provenance-weighted dependency risk gate for Python projects"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -25,6 +25,9 @@ dev = ["pytest>=7.0"]
 
 [project.scripts]
 provctl = "provctl.cli:main"
+
+[tool.hatch.version]
+path = "provctl/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["provctl"]

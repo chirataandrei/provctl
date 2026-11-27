@@ -70,8 +70,6 @@ class TestDistributionMapping:
         result = resolver.resolve("psycopg2")
         assert result.confidence is Confidence.AMBIGUOUS
         assert len(result.candidates) > 1
-        assert result.primary is None
-        assert not result.is_definite
 
     def test_installed_environment_wins_over_curation(self):
         resolver = DistributionResolver(installed={"yaml": ("some-vendored-yaml",)})
@@ -88,7 +86,6 @@ class TestDistributionMapping:
         result = resolver.resolve("some_new_lib")
         assert result.candidates == ("some-new-lib",)
         assert result.confidence is Confidence.HEURISTIC
-        assert not result.is_definite
 
     def test_user_override_beats_everything(self):
         resolver = DistributionResolver(

@@ -18,7 +18,7 @@ def manifest(**kwargs):
     base = dict(
         name="somepkg", raw_name="somepkg", location="requirements.txt:1",
         exists=True, is_first_party=False, private_index=False,
-        is_url_requirement=False, signals=None, policy=Policy.default(),
+        is_url_requirement=False, signals=None, policy=Policy(),
     )
     base.update(kwargs)
     return evaluate_manifest_entry(**base)
@@ -136,7 +136,7 @@ class TestProvenanceWeighting:
         after = apply_provenance(
             blocked,
             ProvenanceSummary(state="known_human", human_reviewed=True),
-            Policy.default(),
+            Policy(),
         )
         assert after.verdict is Verdict.BLOCK
 
@@ -144,14 +144,14 @@ class TestProvenanceWeighting:
         """INVARIANT: no provenance means fall back to baseline, never guess."""
         finding = self._suspicious()
         baseline = finding.verdict
-        after = apply_provenance(finding, ProvenanceSummary(state="untracked"), Policy.default())
+        after = apply_provenance(finding, ProvenanceSummary(state="untracked"), Policy())
         assert after.verdict is baseline
 
     def test_unreviewed_agent_edit_escalates_in_the_band(self):
         after = apply_provenance(
             self._suspicious(),
             ProvenanceSummary(state="agent", tool="claude", human_reviewed=False),
-            Policy.default(),
+            Policy(),
         )
         assert after.verdict is Verdict.BLOCK
         assert after.baseline_verdict is Verdict.WARN
@@ -160,12 +160,12 @@ class TestProvenanceWeighting:
         after = apply_provenance(
             self._suspicious(),
             ProvenanceSummary(state="agent", tool="claude", human_reviewed=True),
-            Policy.default(),
+            Policy(),
         )
         assert after.verdict is Verdict.WARN
 
     def test_disabled_provenance_is_the_phase1_baseline(self):
-        policy = Policy.default()
+        policy = Policy()
         policy.provenance_enabled = False
         finding = self._suspicious()
         baseline = finding.verdict
@@ -178,7 +178,7 @@ class TestProvenanceWeighting:
         after = apply_provenance(
             self._suspicious(),
             ProvenanceSummary(state="agent", human_reviewed=False),
-            Policy.default(),
+            Policy(),
         )
         assert after.baseline_verdict is not None
         assert after.baseline_verdict != after.verdict

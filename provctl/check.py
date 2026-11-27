@@ -36,7 +36,6 @@ class CheckOptions:
     scope: str = "staged"          # staged | worktree | all | range
     rev_range: str | None = None
     use_provenance: bool = True
-    enrich: bool = False           # Phase 2 metadata lookup (off the hot path)
     include_imports: bool = True
 
 
@@ -159,7 +158,7 @@ class Checker:
 
             # requirements.txt: only added lines. TOML has no reliable line
             # numbers, so we re-check the whole file.
-            if not changes.is_fully_new(rel):
+            if not changes.whole_files:
                 added = changes.lines_for(rel)
                 if added and rel.endswith((".txt", ".in")):
                     sub.entries = [e for e in sub.entries if e.lineno in added]
@@ -250,7 +249,7 @@ class Checker:
             result.scanned_files += 1
 
             sites = imports_mod.extract_third_party(text, rel)
-            if not changes.is_fully_new(rel):
+            if not changes.whole_files:
                 added = changes.lines_for(rel)
                 if added:
                     sites = [s for s in sites if any(n in added for n in s.lines)]

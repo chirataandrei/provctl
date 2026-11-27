@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import urllib.request
+from pathlib import Path
 
 DEFAULT_TIMEOUT = 60
 _GZIP_MAGIC = b"\x1f\x8b"
@@ -56,7 +57,15 @@ def get(url: str, *, accept: str = "*/*", timeout: int = DEFAULT_TIMEOUT) -> byt
         raw = _via_curl(url, accept, timeout)
     else:
         raw = _via_urllib(url, accept, timeout)
+    return _gunzip(raw)
 
-    if raw[:2] == _GZIP_MAGIC:
-        raw = gzip.decompress(raw)
-    return raw
+
+def load(source: str, *, accept: str = "*/*", timeout: int = DEFAULT_TIMEOUT) -> bytes:
+    """Read `source` as a URL, a file:// URL, or a local path (a mirror or fixture)."""
+    if source.startswith(("http://", "https://")):
+        return get(source, accept=accept, timeout=timeout)
+    return _gunzip(Path(source.removeprefix("file://")).read_bytes())
+
+
+def _gunzip(raw: bytes) -> bytes:
+    return gzip.decompress(raw) if raw[:2] == _GZIP_MAGIC else raw

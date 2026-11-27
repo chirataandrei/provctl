@@ -14,7 +14,7 @@ GITAI_TIMEOUT = 30
 
 # The only keys ever copied out of git-ai's output. Everything else -- prompts,
 # messages, diffs, file contents -- is discarded at this boundary.
-_ALLOWED_SESSION_FIELDS = frozenset({"tool", "model", "id", "session_id", "conversation_id"})
+_ALLOWED_SESSION_FIELDS = frozenset({"tool", "model", "id", "session_id"})
 
 
 @dataclass(frozen=True)
@@ -22,7 +22,6 @@ class Capabilities:
     version: str | None = None
     has_status_json: bool = False
     has_dirty_blame: bool = False
-    note: str = ""
 
 
 def _scrub_session(raw: dict) -> dict:
@@ -60,7 +59,7 @@ class GitAiAdapter:
     def capabilities(self) -> Capabilities:
         """Probe what this git-ai build supports. Used by `provctl doctor`."""
         if not self.available:
-            return Capabilities(note="git-ai not on PATH")
+            return Capabilities()
 
         code, out, _ = self._run(["--version"])
         version = out.strip() if code == 0 else None
@@ -77,7 +76,6 @@ class GitAiAdapter:
             version=version,
             has_status_json=has_status,
             has_dirty_blame=has_dirty_blame,
-            note="" if has_dirty_blame else "blame --contents - is broken upstream",
         )
 
     def committed_provenance(self, rev: str = "HEAD") -> ProvenanceMap:

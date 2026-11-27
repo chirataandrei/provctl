@@ -8,24 +8,19 @@ from dataclasses import dataclass, field
 
 from provctl.naming import normalize
 
-MANIFEST_FILENAMES = {
-    "requirements.txt",
-    "requirements.in",
-    "pyproject.toml",
-    "Pipfile",
-    "setup.cfg",
-}
+# setup.cfg / setup.py are not parsed: install_requires lives in an ini blob or
+# in code, and neither is worth it yet.
+MANIFEST_FILENAMES = {"pyproject.toml", "Pipfile"}
 
-# requirements.txt files are frequently named things like `requirements-dev.txt`
-# or live under `requirements/`.
+# Any requirements file, including `requirements-dev.txt` and files under
+# `requirements/`.
 _REQUIREMENTS_PATTERN = re.compile(r"(^|/)requirements[^/]*\.(txt|in)$")
 
 _PYPI_HOSTS = {"pypi.org", "www.pypi.org", "files.pythonhosted.org", "pypi.python.org"}
 
-# A requirement line: name, optional extras, then version specifier / marker.
-_REQUIREMENT_RE = re.compile(
-    r"^\s*(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[(?P<extras>[^\]]*)\])?\s*(?P<rest>.*)$"
-)
+# The distribution name at the start of a requirement line. Extras, version
+# specifiers and markers that follow it don't affect the existence check.
+_REQUIREMENT_RE = re.compile(r"^\s*(?P<name>[A-Za-z0-9][A-Za-z0-9._-]*)")
 
 _OPTION_LINE_RE = re.compile(r"^\s*(?P<opt>-{1,2}[A-Za-z-]+)[=\s]+(?P<value>\S+)")
 
@@ -38,12 +33,7 @@ class ManifestEntry:
     name: str  # normalized
     manifest: str
     lineno: int
-    extras: tuple[str, ...] = ()
     is_url: bool = False  # direct URL / VCS / local path requirement
-
-    def __post_init__(self) -> None:
-        if not self.name:
-            self.name = normalize(self.raw_name)
 
 
 @dataclass
@@ -112,15 +102,8 @@ def parse_requirements(text: str, source: str) -> ManifestScan:
         if not match:
             continue
         name = match.group("name")
-        extras = match.group("extras") or ""
         scan.entries.append(
-            ManifestEntry(
-                raw_name=name,
-                name=normalize(name),
-                manifest=source,
-                lineno=lineno,
-                extras=tuple(e.strip() for e in extras.split(",") if e.strip()),
-            )
+            ManifestEntry(raw_name=name, name=normalize(name), manifest=source, lineno=lineno)
         )
     return scan
 
@@ -289,8 +272,6 @@ def parse_manifest(path: str, text: str) -> ManifestScan:
         return parse_pyproject(text, path)
     if name == "Pipfile":
         return parse_pipfile(text, path)
-    if name == "setup.cfg":
-        return ManifestScan()  # install_requires lives in an ini blob; not worth it for v0
     return parse_requirements(text, path)
 
 

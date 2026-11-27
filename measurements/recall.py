@@ -42,7 +42,7 @@ def check_names(names: list[str], store: IndexStore) -> dict[str, str]:
         subprocess.run(["git", "add", "-A"], cwd=tmp, check=True, capture_output=True)
 
         checker = Checker(
-            tmp, Policy.default(), store, resolver=DistributionResolver(installed={})
+            tmp, Policy(), store, resolver=DistributionResolver(installed={})
         )
         result = checker.run(CheckOptions(scope="staged"))
         for finding in result.findings:

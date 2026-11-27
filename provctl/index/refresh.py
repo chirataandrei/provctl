@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import gzip
 import json
 import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 from provctl import http
 from provctl.index.store import IndexMeta, IndexStore
@@ -29,25 +27,14 @@ class RefreshResult:
     note: str = ""
 
 
-_GZIP_MAGIC = b"\x1f\x8b"
-
-
-def _load_source(source: str) -> bytes:
-    """Read the index document from a URL, or from a local file / mirror."""
-    if source.startswith(("http://", "https://")):
-        return http.get(source, accept=SIMPLE_ACCEPT, timeout=FETCH_TIMEOUT_SECONDS)
-
-    path = Path(source[len("file://"):] if source.startswith("file://") else source)
-    raw = path.read_bytes()
-    return gzip.decompress(raw) if raw[:2] == _GZIP_MAGIC else raw
-
-
 def refresh(store: IndexStore, *, force: bool = False, source: str | None = None) -> RefreshResult:
     """Download the full project list and atomically replace the local index."""
     existing = store.read_meta()
 
     source = source or os.environ.get("PROVCTL_INDEX_SOURCE") or SIMPLE_INDEX_URL
-    document = json.loads(_load_source(source))
+    document = json.loads(
+        http.load(source, accept=SIMPLE_ACCEPT, timeout=FETCH_TIMEOUT_SECONDS)
+    )
 
     projects = document.get("projects", [])
     names = [entry.get("name", "") for entry in projects]

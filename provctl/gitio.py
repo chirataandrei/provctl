@@ -34,22 +34,15 @@ class ChangeSet:
 
     files: list[str]
     added_lines: dict[str, set[int]]
-    mode: str
+    # Every line counts as new: `--scope all` checks whole files, not a diff.
+    whole_files: bool = False
 
     def lines_for(self, path: str) -> set[int]:
         return self.added_lines.get(path, set())
 
-    def is_fully_new(self, path: str) -> bool:
-        return self.mode == "all"
 
-
-def _parse_numstat_names(output: str) -> list[str]:
-    names = []
-    for line in output.splitlines():
-        line = line.strip()
-        if line:
-            names.append(line)
-    return names
+def _lines(output: str) -> list[str]:
+    return [line.strip() for line in output.splitlines() if line.strip()]
 
 
 def _parse_added_lines(diff: str) -> dict[str, set[int]]:
@@ -80,36 +73,31 @@ def _parse_added_lines(diff: str) -> dict[str, set[int]]:
     return added
 
 
+def _diff_changes(repo: Path, target: str, *, check: bool = True) -> ChangeSet:
+    """Added/copied/modified/renamed files in `git diff <target>`, with added lines."""
+    base = ["diff", target, "--diff-filter=ACMR"]
+    names = _lines(_run([*base, "--name-only"], repo, check=check))
+    diff = _run([*base, "-U0", "--no-color"], repo, check=check)
+    return ChangeSet(files=names, added_lines=_parse_added_lines(diff))
+
+
 def staged_changes(repo: Path) -> ChangeSet:
-    """Files and added lines in the index (what `git commit` would record)."""
-    names = _parse_numstat_names(
-        _run(["diff", "--cached", "--name-only", "--diff-filter=ACMR"], repo)
-    )
-    diff = _run(["diff", "--cached", "-U0", "--no-color", "--diff-filter=ACMR"], repo)
-    return ChangeSet(files=names, added_lines=_parse_added_lines(diff), mode="staged")
+    """What `git commit` would record."""
+    return _diff_changes(repo, "--cached")
 
 
 def worktree_changes(repo: Path) -> ChangeSet:
-    """Files and added lines in the working tree relative to HEAD."""
-    names = _parse_numstat_names(
-        _run(["diff", "HEAD", "--name-only", "--diff-filter=ACMR"], repo, check=False)
-    )
-    diff = _run(["diff", "HEAD", "-U0", "--no-color", "--diff-filter=ACMR"], repo, check=False)
-    return ChangeSet(files=names, added_lines=_parse_added_lines(diff), mode="worktree")
+    """The working tree relative to HEAD. Tolerates a repo with no commits yet."""
+    return _diff_changes(repo, "HEAD", check=False)
 
 
 def range_changes(repo: Path, rev_range: str) -> ChangeSet:
-    names = _parse_numstat_names(
-        _run(["diff", rev_range, "--name-only", "--diff-filter=ACMR"], repo)
-    )
-    diff = _run(["diff", rev_range, "-U0", "--no-color", "--diff-filter=ACMR"], repo)
-    return ChangeSet(files=names, added_lines=_parse_added_lines(diff), mode="range")
+    return _diff_changes(repo, rev_range)
 
 
 def all_tracked_files(repo: Path) -> ChangeSet:
     """Every tracked file, with all lines treated as new."""
-    names = _parse_numstat_names(_run(["ls-files"], repo))
-    return ChangeSet(files=names, added_lines={}, mode="all")
+    return ChangeSet(files=_lines(_run(["ls-files"], repo)), added_lines={}, whole_files=True)
 
 
 def file_content(repo: Path, path: str, *, staged: bool) -> str | None:

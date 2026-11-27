@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 import os
-import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from provctl import http
 from provctl.index.store import IndexStore
 from provctl.naming import normalize
 
@@ -69,14 +69,7 @@ def load(store: IndexStore) -> AdoptionSet:
 def refresh(store: IndexStore, *, source: str | None = None) -> AdoptionSet:
     """Fetch the top-packages list and cache the normalized name set."""
     source = source or os.environ.get("PROVCTL_ADOPTION_SOURCE") or TOP_PACKAGES_URL
-
-    if source.startswith(("http://", "https://")):
-        request = urllib.request.Request(source, headers={"User-Agent": "provctl/0.1"})
-        with urllib.request.urlopen(request, timeout=FETCH_TIMEOUT_SECONDS) as response:
-            document = json.loads(response.read())
-    else:
-        path = Path(source[len("file://"):] if source.startswith("file://") else source)
-        document = json.loads(path.read_text(encoding="utf-8"))
+    document = json.loads(http.load(source, timeout=FETCH_TIMEOUT_SECONDS))
 
     rows = document.get("rows", [])
     names = sorted({normalize(row["project"]) for row in rows if row.get("project")})
@@ -89,7 +82,7 @@ def refresh(store: IndexStore, *, source: str | None = None) -> AdoptionSet:
         json.dumps(
             {
                 "generated_at": datetime.now(timezone.utc).isoformat(),
-                "source_url": TOP_PACKAGES_URL,
+                "source_url": source,
                 "count": len(names),
                 "upstream_last_update": document.get("last_update", ""),
             },

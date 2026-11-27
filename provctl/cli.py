@@ -11,6 +11,7 @@ from provctl.check import Checker, CheckOptions
 from provctl.index import adoption as adoption_mod
 from provctl.index.refresh import refresh as refresh_index, staleness
 from provctl.index.store import IndexStore
+from provctl.model import CheckResult
 from provctl.policy.config import Policy
 
 
@@ -24,15 +25,26 @@ def _repo_root(explicit: str | None) -> Path:
     return root
 
 
-def _load(repo: Path) -> tuple[Policy, IndexStore]:
+def _load(repo: Path, *, require_index: bool = True) -> tuple[Policy, IndexStore]:
     policy = Policy.load(paths.policy_path(repo))
     store = IndexStore(paths.cache_dir())
+    if require_index and not store.exists():
+        print("provctl: no local index; run `provctl index refresh`", file=sys.stderr)
+        raise SystemExit(2)
     return policy, store
+
+
+def _run_check(repo: Path, policy: Policy, store: IndexStore, options: CheckOptions) -> CheckResult:
+    checker = Checker(repo, policy, store)
+    try:
+        return checker.run(options)
+    finally:
+        checker.close()
 
 
 def cmd_check(args: argparse.Namespace) -> int:
     repo = _repo_root(args.repo)
-    policy, store = _load(repo)
+    policy, store = _load(repo, require_index=False)
 
     if not store.exists():
         # First run (typically a pre-commit hook in an isolated env, where the
@@ -51,19 +63,13 @@ def cmd_check(args: argparse.Namespace) -> int:
         )
         return 2
 
-    scope = "range" if args.rev_range else args.scope
     options = CheckOptions(
-        scope=scope,
+        scope="range" if args.rev_range else args.scope,
         rev_range=args.rev_range,
         use_provenance=not args.no_provenance,
         include_imports=not args.no_imports,
     )
-
-    checker = Checker(repo, policy, store)
-    try:
-        result = checker.run(options)
-    finally:
-        checker.close()
+    result = _run_check(repo, policy, store, options)
 
     if args.bands:
         report.render_bands(result, sys.stdout)
@@ -117,11 +123,7 @@ def cmd_index_status(args: argparse.Namespace) -> int:
 
 def cmd_explain(args: argparse.Namespace) -> int:
     """Print how a name maps to distributions and whether they are on PyPI."""
-    repo = _repo_root(args.repo)
-    policy, store = _load(repo)
-    if not store.exists():
-        print("provctl: no local index; run `provctl index refresh`", file=sys.stderr)
-        return 2
+    policy, store = _load(_repo_root(args.repo))
 
     from provctl.resolve.distmap import DistributionResolver
 
@@ -177,15 +179,7 @@ def cmd_ack(args: argparse.Namespace) -> int:
 
     repo = _repo_root(args.repo)
     policy, store = _load(repo)
-    if not store.exists():
-        print("provctl: no local index; run `provctl index refresh`", file=sys.stderr)
-        return 2
-
-    checker = Checker(repo, policy, store)
-    try:
-        result = checker.run(CheckOptions(scope=args.scope))
-    finally:
-        checker.close()
+    result = _run_check(repo, policy, store, CheckOptions(scope=args.scope))
     targets = [f for f in result.findings if f.name == args.name or args.name == "all"]
     if not targets:
         print(f"provctl: no current finding for '{args.name}'")
@@ -250,13 +244,7 @@ def cmd_enrich(args: argparse.Namespace) -> int:
 
     repo = _repo_root(args.repo)
     policy, store = _load(repo)
-    if not store.exists():
-        print("provctl: no local index; run `provctl index refresh`", file=sys.stderr)
-        return 2
-
-    checker = Checker(repo, policy, store)
-    result = checker.run(CheckOptions(scope=args.scope, use_provenance=False))
-    checker.close()
+    result = _run_check(repo, policy, store, CheckOptions(scope=args.scope, use_provenance=False))
 
     names = sorted({f.name for f in result.findings})
     if not names:
@@ -303,8 +291,6 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         print("  provctl runs provenance-blind (Phase 1 baseline) without it.")
     return 0
-
-
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -382,7 +368,6 @@ def build_parser() -> argparse.ArgumentParser:
     enrich_p.set_defaults(func=cmd_enrich)
 
     doctor = sub.add_parser("doctor", help="report environment and capabilities")
-    doctor.add_argument("--verbose", "-v", action="store_true")
     doctor.set_defaults(func=cmd_doctor)
 
     return parser

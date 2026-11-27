@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from typing import TextIO
 
@@ -15,7 +16,7 @@ _SYMBOL = {
     Verdict.OK: "OK   ",
 }
 
-_USE_COLOR = sys.stdout.isatty() and "NO_COLOR" not in __import__("os").environ
+_USE_COLOR = sys.stdout.isatty() and "NO_COLOR" not in os.environ
 _COLOR = {
     Verdict.BLOCK: "\033[31m",
     Verdict.WARN: "\033[33m",

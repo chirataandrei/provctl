@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections import Counter
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,7 +40,7 @@ SCENARIOS = {
 def score(repo: Path, store: IndexStore, cache: MetadataCache, adoption) -> list:
     checker = Checker(
         repo,
-        Policy.default(),
+        Policy(),
         store,
         resolver=DistributionResolver(installed={}),
         adoption=adoption,
@@ -67,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
 
     work = Path(args.work_dir)
     adoption = adoption_mod.load(store)
-    policy = Policy.default()
+    policy = Policy()
 
     totals = {name: {"block": 0, "warn": 0, "info": 0, "ok": 0} for name in SCENARIOS}
     changed_findings: list[dict] = []
@@ -195,17 +196,15 @@ def _report(totals: dict, changed: list[dict], repos: int) -> None:
 
 def _acknowledgement_health() -> None:
     """Block-to-acknowledgement ratio, the real adoption metric."""
-    repo = Path.cwd()
-    log = DecisionLog(decisions_path(repo))
-    stats = log.stats()
+    decisions = DecisionLog(decisions_path(Path.cwd())).load()
+    by_reason = Counter(d.reason for d in decisions)
     print("\n" + "-" * 72)
     print("Adoption health (this repository)")
     print("-" * 72)
-    print(f"  acknowledgements recorded   {stats['total_acknowledgements']}")
-    print(f"  distinct findings accepted  {stats['distinct_findings']}")
-    if stats["by_reason"]:
-        for reason, count in sorted(stats["by_reason"].items(), key=lambda kv: -kv[1]):
-            print(f"    {reason:<34} {count}")
+    print(f"  acknowledgements recorded   {len(decisions)}")
+    print(f"  distinct findings accepted  {len({d.fingerprint for d in decisions})}")
+    for reason, count in by_reason.most_common():
+        print(f"    {reason:<34} {count}")
     print("\n  A rising acknowledgement rate means the tool is being worked around.")
     print("  Read it as the tool failing, not the user.")
 

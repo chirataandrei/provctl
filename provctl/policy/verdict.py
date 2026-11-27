@@ -20,7 +20,6 @@ class MetadataSignals:
 
     age_days: float | None = None
     widely_adopted: bool | None = None
-    has_repository_url: bool | None = None
 
     def is_suspicious(self, *, new_package_days: int, use_adoption: bool) -> tuple[bool, list[str]]:
         """Suspicion requires *corroboration*, never a single weak signal."""
@@ -29,12 +28,8 @@ class MetadataSignals:
         if recently_created:
             reasons.append(f"first released {self.age_days:.0f} days ago")
 
-        low_adoption = use_adoption and self.widely_adopted is False
-        if low_adoption:
+        if use_adoption and self.widely_adopted is False:
             reasons.append("not in the top-15k downloaded packages")
-
-        if self.has_repository_url is False:
-            reasons.append("no source repository link")
 
         # need recency; otherwise this flags every niche package
         return (recently_created and len(reasons) >= 2), reasons
@@ -167,25 +162,22 @@ def apply_provenance(finding: Finding, provenance: ProvenanceSummary, policy: Po
     if finding.baseline_verdict is None:
         finding.baseline_verdict = finding.verdict
 
-    if not policy.provenance_enabled:
-        return finding
-    if not finding.provenance_sensitive:
-        return finding
-    if provenance.state == "untracked":
+    if (
+        not policy.provenance_enabled
+        or not finding.provenance_sensitive
+        or provenance.state == "untracked"
+        or policy.provenance_mode not in ("deescalate", "escalate")
+    ):
         return finding
 
-    if policy.provenance_mode == "deescalate":
-        # Agent-authored and never reviewed by a human is the risky case: the
-        # text went from model output to manifest without anyone reading it.
-        if provenance.state == "agent" and not provenance.human_reviewed:
-            finding.verdict = Verdict.BLOCK
-            finding.detail += "; introduced by an unreviewed agent edit"
-        elif provenance.human_reviewed or provenance.state == "known_human":
-            finding.verdict = Verdict.WARN
-            finding.detail += "; a human authored or reviewed this line"
-    elif policy.provenance_mode == "escalate":
-        if provenance.state == "agent" and not provenance.human_reviewed:
-            finding.verdict = Verdict.BLOCK
-            finding.detail += "; introduced by an unreviewed agent edit"
-
+    # Agent-authored and never reviewed by a human is the risky case: the
+    # text went from model output to manifest without anyone reading it.
+    if provenance.state == "agent" and not provenance.human_reviewed:
+        finding.verdict = Verdict.BLOCK
+        finding.detail += "; introduced by an unreviewed agent edit"
+    elif policy.provenance_mode == "deescalate" and (
+        provenance.human_reviewed or provenance.state == "known_human"
+    ):
+        finding.verdict = Verdict.WARN
+        finding.detail += "; a human authored or reviewed this line"
     return finding
