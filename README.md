@@ -5,13 +5,39 @@
 
 Pre-commit hook that blocks Python deps which don't exist on PyPI.
 
-Coding assistants sometimes invent package names. If an attacker later
-registers one of them, `pip install` runs their code. provctl checks staged
-manifests against a local copy of the PyPI name list and fails the commit
-while the name is still unclaimed (and isn't yours). A name someone has
-already registered is not caught by this check.
+## The attack: slopsquatting
+
+A name that doesn't exist on PyPI is free: anyone can register it. If your
+project depends on a free name, whoever registers it first decides what code
+runs on your machine.
+
+1. A coding assistant suggests `fastapi-turbo-helper`. It sounds right, but it
+   doesn't exist; the model invented it.
+2. You add it to `requirements.txt` and commit. `pip install` fails with
+   "No matching distribution", which looks harmless.
+3. An attacker notices that models keep inventing the same names, and
+   registers `fastapi-turbo-helper` with malicious code in it.
+4. The next `pip install` (yours, a teammate's, CI's) succeeds and runs the
+   attacker's code.
+
+Registering package names that AI models hallucinate is called
+**slopsquatting**. The attacker isn't attacking PyPI; they're exploiting your
+reference to a name nobody owns.
+
+provctl stops this at step 2. On every commit it checks the dependencies you
+added against a local copy of the PyPI name list, and fails the commit if a
+name doesn't exist (and isn't yours). The invented name never lands in your
+project, so there is nothing to exploit at step 3.
+
+It's like linking to a domain nobody owns: today the link is just broken,
+tomorrow someone buys the domain. provctl refuses the link.
+
+Once someone has registered the name, it exists, and this check can no longer
+tell it apart from a real package. See [What it doesn't do](#what-it-doesnt-do).
 
 Lookups stay on disk. Package names are not sent to pypi.org during a check.
+
+## Example
 
 ```console
 $ echo "fastapi-turbo-helper" >> requirements.txt && git add -A && provctl check
@@ -88,8 +114,20 @@ allow = ["acme-billing"]
 
 ## What it doesn't do
 
-Transitive deps, typos of names that exist, and malicious packages that *are*
-on PyPI. Use `pip-audit` / OSV for those.
+It only answers "does this name exist on PyPI?", so it does not catch:
+
+- **Transitive deps.** Only the names you declare are checked, not what they
+  pull in.
+- **Typos that hit a real name.** `reqeusts` passes if someone has registered
+  it (typosquatting).
+- **Malicious packages already on PyPI**, including an invented name an
+  attacker registered before you added it. If you run `provctl enrich`, a
+  package that is both very new and little-used gets a warning, but nothing
+  more.
+
+`pip-audit` / OSV catch the ones that have already been reported as
+vulnerable or malicious. A fresh squat that nobody has reported yet is
+caught by neither tool.
 
 Dependencies declared in `setup.py` / `setup.cfg` are not read. Supported
 manifests: `requirements*.txt` / `.in`, `pyproject.toml` (PEP 621, PEP 735,
